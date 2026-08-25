@@ -1,0 +1,119 @@
+const path = require('path');
+const fs = require('fs');
+
+const conversationModel = require('../models/conversation.model');
+const messageModel = require('../models/message.model');
+const fileModel = require('../models/file.model');
+const { UPLOAD_DIR, maxBytesForCategory } = require('../config/uploads');
+const { emitToConversation } = require('../realtime/socket');
+const { logActivity } = require('../utils/activityLogger');
+
+async function uploadFile(req, res, next) {
+  const cleanup = () => {
+    if (req.file) fs.unlink(req.file.path, () => {});
+  };
+
+  try {
+    const { conversationId } = req.params;
+
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file was uploaded.' });
+    }
+
+    const allowed = await conversationModel.isParticipant(conversationId, req.user.id);
+    if (!allowed) {
+      cleanup();
+      return res.status(403).json({ error: 'Not a participant of this conversation.' });
+    }
+
+    // The overall multer limit already caught anything absurdly large;
+    // this catches, e.g., a 30MB "image" that snuck under the ceiling
+    // but is over the image-specific limit.
+    const category = req.uploadCategory;
+    const maxBytes = maxBytesForCategory(category);
+    if (req.file.size > maxBytes) {
+      cleanup();
+      return res.status(413).json({
+        error: `This ${category} exceeds the ${Math.round(maxBytes / (1024 * 1024))}MB limit.`,
+      });
+    }
+
+    // messages.content stores the original filename purely so
+    // conversation-list previews ("📎 vacation.jpg") work without an
+    // extra join — the full file metadata lives in the files table.
+    const message = await messageModel.createMessage({
+      conversationId,
+      senderId: req.user.id,
+      content: req.file.originalname,
+      messageType: 'file',
+    });
+
+    const file = await fileModel.createFile({
+      messageId: message.id,
+      uploaderId: req.user.id,
+      fileName: req.file.originalname,
+      fileType: req.file.mimetype,
+      fileCategory: category,
+      fileSize: req.file.size,
+      storageUrl: req.file.filename, // the random on-disk filename, not the original
+    });
+
+    await conversationModel.touchConversation(conversationId);
+
+    const payload = {
+      ...message,
+      sender_name: req.user.full_name,
+      sender_avatar: req.user.avatar_url,
+      file: {
+        id: file.id,
+        name: file.file_name,
+        type: file.file_type,
+        category: file.file_category,
+        size: file.file_size,
+      },
+    };
+
+    emitToConversation(conversationId, 'message:new', payload);
+
+    await logActivity({
+      userId: req.user.id,
+      action: 'file_shared',
+      metadata: { conversationId, category, sizeBytes: file.file_size },
+      ipAddress: req.ip,
+    });
+
+    return res.status(201).json({ message: payload });
+  } catch (err) {
+    cleanup();
+    next(err);
+  }
+}
+
+async function downloadFile(req, res, next) {
+  try {
+    const { fileId } = req.params;
+    const file = await fileModel.getById(fileId);
+    if (!file) return res.status(404).json({ error: 'File not found.' });
+
+    // Same rule as everything else in messaging: only participants of
+    // the conversation this file was shared in can access it — except
+    // admins, who need to be able to review any file for moderation.
+    const allowed =
+      req.user.role === 'admin' ||
+      (await conversationModel.isParticipant(file.conversation_id, req.user.id));
+    if (!allowed) return res.status(403).json({ error: 'You do not have access to this file.' });
+
+    const filePath = path.join(UPLOAD_DIR, file.storage_url);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'This file is no longer available.' });
+    }
+
+    res.setHeader('Content-Type', file.file_type);
+    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.file_name)}"`);
+    fs.createReadStream(filePath).pipe(res);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { uploadFile, downloadFile };
