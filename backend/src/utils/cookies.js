@@ -1,4 +1,4 @@
-const env = require('../config/env');
+﻿const env = require('../config/env');
 
 // Centralizes cookie flags so login/logout/refresh always agree on them.
 // httpOnly: JavaScript can never read this cookie (blocks XSS token theft).
@@ -8,13 +8,13 @@ function baseCookieOptions() {
   return {
     httpOnly: true,
     secure: env.nodeEnv === 'production',
-    sameSite: 'lax',
+    sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
     path: '/',
   };
 }
 
 // The access-token cookie. When `persistent` is false (device not
-// remembered), it's set WITHOUT maxAge — a true browser-session cookie
+// remembered), it's set WITHOUT maxAge â€” a true browser-session cookie
 // that disappears when the browser closes, same as a typical site
 // without "remember me" checked. When true, it gets a normal maxAge;
 // staying logged in beyond that is then carried by the refresh cookie.
@@ -28,7 +28,7 @@ function clearSessionCookie(res) {
   res.clearCookie(env.sessionCookieName, { ...baseCookieOptions(), maxAge: 0 });
 }
 
-// The refresh-token cookie — only ever set when the user checks
+// The refresh-token cookie â€” only ever set when the user checks
 // "Remember this device". Long-lived, and scoped to the auth endpoints
 // only, so it's never sent on ordinary API requests that don't need it.
 function setRefreshCookie(res, token) {
@@ -49,3 +49,4 @@ module.exports = {
   setRefreshCookie,
   clearRefreshCookie,
 };
+

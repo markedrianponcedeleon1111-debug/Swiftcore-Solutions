@@ -1,11 +1,11 @@
-const crypto = require('crypto');
+﻿const crypto = require('crypto');
 const env = require('../config/env');
 
 const CSRF_COOKIE_NAME = 'swiftcore_csrf';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 // Makes sure every visitor has a CSRF cookie to work with. This cookie is
-// deliberately NOT httpOnly — the frontend needs to read its value in
+// deliberately NOT httpOnly â€” the frontend needs to read its value in
 // JavaScript so it can echo it back as a header on every mutating request.
 // That's safe: it's not a secret, it's a token an attacker's cross-site
 // page can neither read (browsers block cross-origin cookie reads) nor
@@ -16,7 +16,7 @@ function ensureCsrfCookie(req, res, next) {
     res.cookie(CSRF_COOKIE_NAME, token, {
       httpOnly: false,
       secure: env.nodeEnv === 'production',
-      sameSite: 'lax',
+      sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
       path: '/',
     });
     req.cookies[CSRF_COOKIE_NAME] = token;
@@ -27,7 +27,7 @@ function ensureCsrfCookie(req, res, next) {
 // Double-submit cookie check: a request is only trusted if the header
 // matches the cookie. A malicious site can trick a browser into sending
 // our cookies automatically, but it cannot read the cookie's value to
-// also set a matching header — so a forged request fails this check
+// also set a matching header â€” so a forged request fails this check
 // even though the session cookie itself rides along.
 function verifyCsrfToken(req, res, next) {
   if (SAFE_METHODS.has(req.method)) return next();
@@ -42,3 +42,4 @@ function verifyCsrfToken(req, res, next) {
 }
 
 module.exports = { ensureCsrfCookie, verifyCsrfToken, CSRF_COOKIE_NAME };
+
