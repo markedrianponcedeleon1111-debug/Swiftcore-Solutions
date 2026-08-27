@@ -1,7 +1,11 @@
 ﻿export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
+let csrfToken = null;
+
 export function getCsrfToken() {
+  if (csrfToken) return csrfToken;
+
   if (typeof document === 'undefined') return null;
 
   const match = document.cookie.match(
@@ -12,26 +16,26 @@ export function getCsrfToken() {
 }
 
 async function ensureCsrfToken() {
-  let token = getCsrfToken();
+  const existingToken = getCsrfToken();
 
-  if (token) return token;
+  if (existingToken) {
+    return existingToken;
+  }
 
-  const res = await fetch(`${API_URL}/health`, {
+  const res = await fetch(`${API_URL}/csrf`, {
     method: 'GET',
     credentials: 'include',
   });
 
-  if (!res.ok) {
-    throw new Error('Unable to initialize security token.');
-  }
+  const data = await res.json().catch(() => ({}));
 
-  token = getCsrfToken();
-
-  if (!token) {
+  if (!res.ok || !data.csrfToken) {
     throw new Error('CSRF token was not received from the server.');
   }
 
-  return token;
+  csrfToken = data.csrfToken;
+
+  return csrfToken;
 }
 
 export async function apiRequest(
@@ -43,8 +47,8 @@ export async function apiRequest(
   };
 
   if (method !== 'GET') {
-    const csrfToken = await ensureCsrfToken();
-    headers['X-CSRF-Token'] = csrfToken;
+    const token = await ensureCsrfToken();
+    headers['X-CSRF-Token'] = token;
   }
 
   const res = await fetch(`${API_URL}${path}`, {
