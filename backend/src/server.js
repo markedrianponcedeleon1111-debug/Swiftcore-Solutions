@@ -13,31 +13,42 @@ const { generalApiLimiter } = require('./middleware/rateLimiters');
 
 const app = express();
 
-// Needed so req.ip reflects the real client IP when running behind
-// a reverse proxy (Railway, Render, etc.) — required for rate limiting
-// and activity logs to record correct IP addresses.
 app.set('trust proxy', 1);
 
 // --- Security & core middleware ---
 app.use(helmet());
+
+const allowedOrigins = [
+  env.frontendUrl,
+  'https://swiftcore-solutions.vercel.app',
+];
+
 app.use(cors({
-  origin: env.frontendUrl,
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    if (
+      /^https:\/\/swiftcore-solutions-[a-z0-9-]+-swift-e752\.vercel\.app$/.test(origin)
+    ) {
+      return callback(null, true);
+    }
+
+    return callback(new Error('CORS origin not allowed'));
+  },
   credentials: true,
   allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
 }));
+
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 app.use(morgan(env.nodeEnv === 'development' ? 'dev' : 'combined'));
 
 // --- CSRF protection ---
-// Every response gets a CSRF cookie; every mutating /api request must
-// echo it back as a header, or it's rejected. See csrf.middleware.js
-// for why this actually stops forged cross-site requests.
 app.use(ensureCsrfCookie);
 
 // --- Rate limiting ---
-// A broad ceiling on all API traffic; auth routes layer their own
-// tighter limiters on top of this in auth.routes.js.
 app.use('/api', generalApiLimiter);
 app.use('/api', verifyCsrfToken);
 
@@ -50,7 +61,6 @@ app.use((req, res) => {
 });
 
 // --- Central error handler ---
-// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   console.error(err);
   res.status(err.status || 500).json({
