@@ -2,9 +2,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 
 /**
- * Drop your Swiftcore Solutions logo into `frontend/public/` as `logo.svg`
- * or `logo.png` and it will automatically appear here — no code changes
- * needed. Until then, a text wordmark is shown instead.
+ * The supplied Swiftcore Solutions logo lives at frontend/public/logo.png.
+ * If that asset ever cannot be loaded, fall back to a text wordmark.
  */
 export default function Logo({ className = '', iconOnly = false }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -13,16 +12,11 @@ export default function Logo({ className = '', iconOnly = false }) {
     <Link href="/" className={`flex items-center gap-2 shrink-0 ${className}`}>
       {!imgFailed ? (
         <img
-          src="/logo.svg"
+          src="/logo.png"
           alt="Swiftcore Solutions"
           className="h-8 w-auto"
           onError={(e) => {
-            // Try the .png fallback once, then give up and show the text wordmark.
-            if (e.currentTarget.src.endsWith('logo.svg')) {
-              e.currentTarget.src = '/logo.png';
-            } else {
-              setImgFailed(true);
-            }
+            setImgFailed(true);
           }}
         />
       ) : (

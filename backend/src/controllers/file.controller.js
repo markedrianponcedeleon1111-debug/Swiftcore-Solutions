@@ -17,6 +17,12 @@ async function uploadFile(req, res, next) {
       return res.status(400).json({ error: 'No file was uploaded.' });
     }
 
+    if (!supabase) {
+      return res.status(503).json({
+        error: 'File storage is temporarily unavailable. Please try again shortly.',
+      });
+    }
+
     const allowed = await conversationModel.isParticipant(conversationId, req.user.id);
     if (!allowed) {
       return res.status(403).json({ error: 'Not a participant of this conversation.' });
@@ -43,7 +49,12 @@ async function uploadFile(req, res, next) {
         contentType: req.file.mimetype,
         upsert: false,
       });
-    if (uploadError) throw uploadError;
+    if (uploadError) {
+      console.error('Supabase upload failed:', uploadError.message);
+      return res.status(503).json({
+        error: 'File storage is temporarily unavailable. Please try again shortly.',
+      });
+    }
 
     // messages.content stores the original filename purely so
     // conversation-list previews ("📎 vacation.jpg") work without an
@@ -100,6 +111,12 @@ async function downloadFile(req, res, next) {
     const { fileId } = req.params;
     const file = await fileModel.getById(fileId);
     if (!file) return res.status(404).json({ error: 'File not found.' });
+
+    if (!supabase) {
+      return res.status(503).json({
+        error: 'File storage is temporarily unavailable. Please try again shortly.',
+      });
+    }
 
     // Same rule as everything else in messaging: only participants of
     // the conversation this file was shared in can access it — except

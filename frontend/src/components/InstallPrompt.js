@@ -7,6 +7,11 @@ function isIos() {
   return /iphone|ipad|ipod/i.test(window.navigator.userAgent) && !window.MSStream;
 }
 
+function isAndroid() {
+  if (typeof window === 'undefined') return false;
+  return /android/i.test(window.navigator.userAgent);
+}
+
 function isStandalone() {
   if (typeof window === 'undefined') return false;
   return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -15,6 +20,7 @@ function isStandalone() {
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [showIosHint, setShowIosHint] = useState(false);
+  const [showBrowserHint, setShowBrowserHint] = useState(false);
   const [dismissed, setDismissed] = useState(true); // default hidden until checked, avoids a flash
 
   useEffect(() => {
@@ -26,10 +32,17 @@ export default function InstallPrompt() {
       return;
     }
 
+    // Firefox and some desktop/mobile browsers do not emit
+    // beforeinstallprompt. Show their menu-based instructions only after the
+    // native prompt had a chance to arrive.
+    const fallbackTimer = window.setTimeout(() => setShowBrowserHint(true), 1200);
+
     // Chrome/Edge/Android fire this instead of showing their own UI,
     // so we can offer a custom, on-brand install banner.
     function handleBeforeInstallPrompt(e) {
       e.preventDefault();
+      window.clearTimeout(fallbackTimer);
+      setShowBrowserHint(false);
       setDeferredPrompt(e);
     }
     function handleAppInstalled() {
@@ -41,6 +54,7 @@ export default function InstallPrompt() {
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
+      window.clearTimeout(fallbackTimer);
     };
   }, []);
 
@@ -57,7 +71,7 @@ export default function InstallPrompt() {
     handleDismiss();
   }
 
-  if (dismissed || (!deferredPrompt && !showIosHint)) return null;
+  if (dismissed || (!deferredPrompt && !showIosHint && !showBrowserHint)) return null;
 
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-white shadow-lg border border-gray-100 rounded-xl px-4 py-3 flex items-center gap-3 max-w-sm w-[calc(100%-2rem)]">
@@ -69,7 +83,11 @@ export default function InstallPrompt() {
         <p className="text-xs text-gray-500">
           {showIosHint
             ? 'Tap the Share icon, then "Add to Home Screen".'
-            : 'Add to your home screen for quick access.'}
+            : deferredPrompt
+              ? 'Add it for quick access and an app-like window.'
+              : isAndroid()
+                ? 'Open your browser menu, then choose "Install app" or "Add to Home screen".'
+                : 'Open your browser menu, then choose "Install Swiftcore Solutions" or "Install app".'}
         </p>
       </div>
       {!showIosHint && (

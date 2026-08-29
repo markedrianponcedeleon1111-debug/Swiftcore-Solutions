@@ -1,6 +1,7 @@
 ﻿const express = require('express');
 const pool = require('../config/db');
 const { createCsrfToken } = require('../middleware/csrf.middleware');
+const { getStorageHealth } = require('../config/supabase');
 
 const router = express.Router();
 
@@ -18,13 +19,16 @@ router.get('/health', async (req, res) => {
       ? 'connected'
       : 'connected (no migrations run yet)';
   } catch (err) {
-    dbStatus = `error: ${err.message}`;
+    dbStatus = 'unreachable';
   }
+
+  const storage = await getStorageHealth();
 
   res.json({
     status: 'ok',
     service: 'swiftcore-backend',
     database: dbStatus,
+    storage,
   });
 });
 
