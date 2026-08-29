@@ -126,19 +126,28 @@ async function downloadFile(req, res, next) {
       (await conversationModel.isParticipant(file.conversation_id, req.user.id));
     if (!allowed) return res.status(403).json({ error: 'You do not have access to this file.' });
 
-    // The bucket stays private. Only this authenticated route can issue a
-    // short-lived link, and only after checking conversation membership.
+    // Keep the bucket private and stream through this authenticated route.
+    // A browser fetch that follows a 302 to a Supabase signed URL becomes a
+    // cross-origin request and can fail before the client receives the blob.
+    // Fetching server-to-server avoids that CORS/redirect boundary entirely.
     const { data, error } = await supabase.storage
       .from(storageBucket)
-      .createSignedUrl(file.storage_url, 60);
-    if (error || !data?.signedUrl) {
+      .download(file.storage_url);
+    if (error || !data) {
       if (error?.statusCode === '404') {
         return res.status(404).json({ error: 'This file is no longer available.' });
       }
-      throw error || new Error('Could not create a file download link.');
+      throw error || new Error('Could not retrieve the file from storage.');
     }
 
-    return res.redirect(302, data.signedUrl);
+    const buffer = Buffer.from(await data.arrayBuffer());
+    res.set({
+      'Content-Type': file.file_type || data.type || 'application/octet-stream',
+      'Content-Length': String(buffer.length),
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.file_name)}`,
+      'Cache-Control': 'private, no-store',
+    });
+    return res.send(buffer);
   } catch (err) {
     next(err);
   }
