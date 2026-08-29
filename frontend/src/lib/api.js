@@ -2,17 +2,21 @@
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 let csrfToken = null;
+const ACCESS_TOKEN_KEY = 'swiftcore_access_token';
+
+export function getAccessToken() {
+  if (typeof window === 'undefined') return null;
+  return window.sessionStorage.getItem(ACCESS_TOKEN_KEY);
+}
+
+export function setAccessToken(token) {
+  if (typeof window === 'undefined') return;
+  if (token) window.sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+  else window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+}
 
 export function getCsrfToken() {
-  if (csrfToken) return csrfToken;
-
-  if (typeof document === 'undefined') return null;
-
-  const match = document.cookie.match(
-    /(?:^|;\s*)swiftcore_csrf=([^;]+)/
-  );
-
-  return match ? decodeURIComponent(match[1]) : null;
+  return csrfToken;
 }
 
 async function ensureCsrfToken() {
@@ -42,9 +46,13 @@ export async function apiRequest(
   path,
   { method = 'GET', body, ...rest } = {}
 ) {
-  const headers = {
-    'Content-Type': 'application/json',
-  };
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  // Browsers must set the multipart boundary themselves; forcing a JSON
+  // content type here is why uploads can fail before reaching Multer.
+  const headers = isFormData ? {} : { 'Content-Type': 'application/json' };
+
+  const accessToken = getAccessToken();
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
   if (method !== 'GET') {
     const token = await ensureCsrfToken();
@@ -55,8 +63,9 @@ export async function apiRequest(
     method,
     headers,
     credentials: 'include',
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
     ...rest,
+    headers: { ...headers, ...(rest.headers || {}) },
   });
 
   const data = await res.json().catch(() => ({}));

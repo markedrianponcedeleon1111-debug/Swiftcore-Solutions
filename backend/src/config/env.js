@@ -11,13 +11,22 @@ const config = {
   sessionTokenTtl: process.env.SESSION_TOKEN_TTL || '1d',
   refreshCookieName: process.env.REFRESH_COOKIE_NAME || 'swiftcore_refresh',
   refreshTokenTtlDays: Number(process.env.REFRESH_TOKEN_TTL_DAYS || 30),
+  supabaseUrl: process.env.SUPABASE_URL,
+  supabaseStorageBucket: process.env.SUPABASE_STORAGE_BUCKET || 'swiftcore-files',
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
 };
 
 // Fail fast rather than silently starting with an undefined secret —
 // a server that boots with JWT_SECRET=undefined would still "work" but
 // every session it issues would be forgeable. In development, only warn,
 // since a fresh checkout may not have .env configured yet.
-const REQUIRED_IN_PRODUCTION = ['databaseUrl', 'jwtSecret', 'sessionSecret'];
+const REQUIRED_IN_PRODUCTION = [
+  'databaseUrl',
+  'jwtSecret',
+  'sessionSecret',
+  'supabaseUrl',
+  'supabaseServiceRoleKey',
+];
 const missing = REQUIRED_IN_PRODUCTION.filter((key) => !config[key]);
 
 if (missing.length > 0) {

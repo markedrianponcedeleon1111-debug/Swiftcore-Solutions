@@ -3,7 +3,7 @@ import { useRouter } from 'next/router';
 import Link from 'next/link';
 import FormField from '@/components/FormField';
 import Logo from '@/components/Logo';
-import { apiRequest } from '@/lib/api';
+import { apiRequest, setAccessToken } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 
 export default function Login() {
@@ -31,7 +31,8 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      await apiRequest('/auth/login', { method: 'POST', body: values });
+      const data = await apiRequest('/auth/login', { method: 'POST', body: values });
+      setAccessToken(data.accessToken);
       await refreshUser();
       const next = typeof router.query.next === 'string' ? router.query.next : '/dashboard';
       router.push(next);

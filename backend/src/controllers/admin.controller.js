@@ -1,6 +1,3 @@
-const fs = require('fs');
-const path = require('path');
-
 const pool = require('../config/db');
 const userModel = require('../models/user.model');
 const conversationModel = require('../models/conversation.model');
@@ -8,7 +5,7 @@ const fileModel = require('../models/file.model');
 const activityLogModel = require('../models/activityLog.model');
 const settingsModel = require('../models/settings.model');
 const { logActivity } = require('../utils/activityLogger');
-const { UPLOAD_DIR } = require('../config/uploads');
+const { supabase, storageBucket } = require('../config/supabase');
 
 async function getStats(req, res, next) {
   try {
@@ -155,7 +152,8 @@ async function deleteFile(req, res, next) {
     if (!deleted) return res.status(404).json({ error: 'File not found.' });
 
     if (deleted.storage_url) {
-      fs.unlink(path.join(UPLOAD_DIR, deleted.storage_url), () => {});
+      const { error } = await supabase.storage.from(storageBucket).remove([deleted.storage_url]);
+      if (error) console.error('Unable to remove Supabase storage object:', error.message);
     }
 
     await logActivity({

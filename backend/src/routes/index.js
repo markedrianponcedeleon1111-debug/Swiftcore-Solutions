@@ -1,6 +1,6 @@
 ﻿const express = require('express');
 const pool = require('../config/db');
-const { CSRF_COOKIE_NAME } = require('../middleware/csrf.middleware');
+const { createCsrfToken } = require('../middleware/csrf.middleware');
 
 const router = express.Router();
 
@@ -32,15 +32,7 @@ router.get('/health', async (req, res) => {
 // The browser receives the CSRF cookie and the frontend also receives
 // the same token in JSON so it can send it back in X-CSRF-Token.
 router.get('/csrf', (req, res) => {
-  const token = req.cookies?.[CSRF_COOKIE_NAME];
-
-  if (!token) {
-    return res.status(500).json({
-      error: 'CSRF token was not initialized.',
-    });
-  }
-
-  res.json({ csrfToken: token });
+  res.json({ csrfToken: createCsrfToken() });
 });
 
 // API routers

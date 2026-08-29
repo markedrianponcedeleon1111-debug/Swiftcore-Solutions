@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { getAccessToken } from './api';
 
 let socket;
 
@@ -14,10 +15,12 @@ function getSocketUrl() {
 export function getSocket() {
   if (!socket) {
     socket = io(getSocketUrl(), {
-      withCredentials: true, // sends the session cookie so the server can authenticate the connection
+      withCredentials: true,
+      auth: { token: getAccessToken() },
       autoConnect: false,
     });
   }
+  socket.auth = { token: getAccessToken() };
   return socket;
 }
 

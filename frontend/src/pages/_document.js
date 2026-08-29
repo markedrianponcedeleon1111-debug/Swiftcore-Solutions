@@ -9,6 +9,7 @@ export default function Document() {
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
         <meta name="theme-color" content="#2563eb" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="description" content="Secure, real-time messaging for individuals and teams." />
 
         {/* iOS-specific PWA behavior — Safari doesn't fully read manifest.json */}

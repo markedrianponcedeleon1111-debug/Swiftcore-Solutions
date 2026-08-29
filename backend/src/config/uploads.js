@@ -4,7 +4,10 @@ const path = require('path');
 // (S3, Cloudinary, etc.) before going to production — everything else
 // (the files table, the download route, the size/type validation) stays
 // the same; only where the bytes physically live changes.
-const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads');
+// Railway's application filesystem is ephemeral. Set UPLOAD_DIR to a mounted
+// Railway Volume (for example /data/uploads) in production so file records
+// remain valid after a redeploy or instance restart.
+const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', '..', 'uploads');
 
 const CATEGORY_LIMITS_MB = {
   image: Number(process.env.MAX_IMAGE_SIZE_MB || 10),

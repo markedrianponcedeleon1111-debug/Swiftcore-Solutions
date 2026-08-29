@@ -10,9 +10,19 @@ const messageModel = require('../models/message.model');
 
 let io;
 
+function isAllowedOrigin(origin) {
+  return !origin ||
+    origin === env.frontendUrl ||
+    origin === 'https://swiftcore-solutions.vercel.app' ||
+    /^https:\/\/swiftcore-solutions-[a-z0-9-]+-swift-e752\.vercel\.app$/.test(origin);
+}
+
 function initSocket(httpServer) {
   io = new Server(httpServer, {
-    cors: { origin: env.frontendUrl, credentials: true },
+    cors: {
+      origin: (origin, callback) => callback(isAllowedOrigin(origin) ? null : new Error('CORS origin not allowed'), isAllowedOrigin(origin)),
+      credentials: true,
+    },
   });
 
   // Socket connections don't go through Express middleware, so the
@@ -22,7 +32,9 @@ function initSocket(httpServer) {
     try {
       const rawCookies = socket.handshake.headers.cookie || '';
       const parsedCookies = cookie.parse(rawCookies);
-      const token = parsedCookies[env.sessionCookieName];
+      // auth.token mirrors the Authorization fallback used by HTTP routes.
+      // This is required when Safari blocks Railway's cross-site cookies.
+      const token = socket.handshake.auth?.token || parsedCookies[env.sessionCookieName];
       if (!token) return next(new Error('Unauthorized'));
 
       const payload = verifySessionToken(token);

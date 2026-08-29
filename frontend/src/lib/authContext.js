@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { apiRequest } from './api';
+import { apiRequest, setAccessToken } from './api';
 import { getSocket, disconnectSocket } from './socket';
 
 const AuthContext = createContext(null);
@@ -17,6 +17,7 @@ export function AuthProvider({ children }) {
       // refresh cookie can silently mint a new one without a password.
       try {
         const data = await apiRequest('/auth/refresh', { method: 'POST' });
+        setAccessToken(data.accessToken);
         setUser(data.user);
       } catch {
         setUser(null);
@@ -45,6 +46,7 @@ export function AuthProvider({ children }) {
     try {
       await apiRequest('/auth/logout', { method: 'POST' });
     } finally {
+      setAccessToken(null);
       setUser(null);
     }
   }

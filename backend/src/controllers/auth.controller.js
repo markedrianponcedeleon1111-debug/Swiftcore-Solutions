@@ -148,7 +148,16 @@ async function login(req, res, next) {
       ipAddress: req.ip,
     });
 
-    return res.json({ message: 'Logged in successfully.', user: userModel.toPublicUser(user) });
+    // Return the same short-lived token for cross-site clients (notably
+    // Safari when Vercel and Railway use different registrable domains).
+    // The frontend keeps it in sessionStorage only; it is never persisted
+    // across browser restarts. The httpOnly cookie remains for same-site and
+    // third-party-cookie-compatible browsers.
+    return res.json({
+      message: 'Logged in successfully.',
+      user: userModel.toPublicUser(user),
+      accessToken: token,
+    });
   } catch (err) {
     next(err);
   }
@@ -187,7 +196,11 @@ async function refresh(req, res, next) {
     const newAccessToken = signSessionToken(user);
     setSessionCookie(res, newAccessToken, { persistent: true });
 
-    return res.json({ message: 'Session refreshed.', user: userModel.toPublicUser(user) });
+    return res.json({
+      message: 'Session refreshed.',
+      user: userModel.toPublicUser(user),
+      accessToken: newAccessToken,
+    });
   } catch (err) {
     next(err);
   }

@@ -13,7 +13,7 @@ import NewGroupModal from '@/components/NewGroupModal';
 import GroupInfoPanel from '@/components/GroupInfoPanel';
 import { useAuth } from '@/lib/authContext';
 import { useToast } from '@/lib/toastContext';
-import { apiRequest, API_URL, getCsrfToken } from '@/lib/api';
+import { apiRequest } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 
 function MessagesContent() {
@@ -180,19 +180,16 @@ function MessagesContent() {
       const formData = new FormData();
       formData.append('file', file);
 
-      const res = await fetch(`${API_URL}/conversations/${activeId}/files`, {
+      await apiRequest(`/conversations/${activeId}/files`, {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'X-CSRF-Token': getCsrfToken() || '' },
         body: formData,
+        headers: {},
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed.');
       // The new message arrives back through the 'message:new' socket
       // event (the sender's own tab is in the conversation room too),
       // so no need to manually insert it here.
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(err.message || 'Upload failed. Check your connection and file size, then try again.', 'error');
     } finally {
       setUploading(false);
     }
@@ -220,7 +217,7 @@ function MessagesContent() {
 
   return (
     <Layout fullWidth>
-      <div className="h-[calc(100vh-4rem)] flex">
+      <div className="h-[calc(100dvh-4rem)] min-h-0 flex overflow-hidden">
         {/* Sidebar */}
         <aside
           className={`w-full sm:w-80 shrink-0 border-r border-gray-100 bg-white flex flex-col

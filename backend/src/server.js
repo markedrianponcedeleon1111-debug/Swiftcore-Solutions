@@ -38,7 +38,7 @@ app.use(cors({
     return callback(new Error('CORS origin not allowed'));
   },
   credentials: true,
-  allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+  allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'Authorization'],
 }));
 
 app.use(express.json({ limit: '2mb' }));

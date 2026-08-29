@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { API_URL } from '@/lib/api';
+import { API_URL, getAccessToken } from '@/lib/api';
 
 function formatFileSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -36,7 +36,8 @@ export default function FileMessage({ file, isOwn }) {
     // Images are embedded inline (an <img> subresource request), which
     // won't carry our auth cookie cross-origin — so fetch it explicitly
     // with credentials and render the result as a blob URL instead.
-    fetch(downloadUrl, { credentials: 'include' })
+    const headers = getAccessToken() ? { Authorization: `Bearer ${getAccessToken()}` } : {};
+    fetch(downloadUrl, { credentials: 'include', headers })
       .then((res) => {
         if (!res.ok) throw new Error();
         return res.blob();
@@ -54,23 +55,41 @@ export default function FileMessage({ file, isOwn }) {
     };
   }, [downloadUrl, file.category]);
 
+  async function handleDownload() {
+    try {
+      const token = getAccessToken();
+      const res = await fetch(downloadUrl, {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Download failed.');
+      const objectUrl = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = file.name;
+      link.click();
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      window.alert('The file could not be downloaded. Please try again.');
+    }
+  }
+
   if (file.category === 'image' && !imgFailed) {
     return (
-      <a href={downloadUrl} target="_blank" rel="noreferrer" className="block max-w-[220px] rounded-lg overflow-hidden">
+      <button type="button" onClick={handleDownload} className="block max-w-[220px] rounded-lg overflow-hidden text-left">
         {imgSrc ? (
           <img src={imgSrc} alt={file.name} className="max-h-60 w-auto object-cover" />
         ) : (
           <div className="h-32 w-48 bg-gray-100 animate-pulse rounded-lg" />
         )}
-      </a>
+      </button>
     );
   }
 
   return (
-    <a
-      href={downloadUrl}
-      target="_blank"
-      rel="noreferrer"
+    <button
+      type="button"
+      onClick={handleDownload}
       className={`flex items-center gap-3 rounded-lg px-3 py-2.5 max-w-[240px] transition
         ${isOwn ? 'bg-white/15 hover:bg-white/25' : 'bg-white hover:bg-gray-50 border border-gray-200'}`}
     >
@@ -79,6 +98,6 @@ export default function FileMessage({ file, isOwn }) {
         <p className="text-sm font-medium truncate">{file.name}</p>
         <p className={`text-xs ${isOwn ? 'opacity-75' : 'text-gray-400'}`}>{formatFileSize(file.size)}</p>
       </div>
-    </a>
+    </button>
   );
 }

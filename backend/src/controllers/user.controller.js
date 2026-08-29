@@ -40,10 +40,10 @@ async function searchUsers(req, res, next) {
     if (q.length < 2) return res.json({ users: [] });
 
     const { rows } = await pool.query(
-      `SELECT id, full_name, email, avatar_url, is_online
+      `SELECT id, full_name, avatar_url, is_online
        FROM users
        WHERE id != $1 AND status = 'active'
-         AND (full_name ILIKE $2 OR email ILIKE $2)
+         AND full_name ILIKE $2
        ORDER BY full_name
        LIMIT 10`,
       [req.user.id, `%${q}%`]

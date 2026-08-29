@@ -131,7 +131,7 @@ export default function GroupInfoPanel({ conversation, currentUserId, onClose, o
   }
 
   return (
-    <div className="w-full sm:w-80 shrink-0 border-l border-gray-100 bg-white flex flex-col h-full">
+    <div className="fixed inset-x-0 top-16 bottom-0 z-30 w-full border-l border-gray-100 bg-white flex flex-col sm:static sm:w-80 sm:shrink-0 sm:h-full">
       <div className="p-4 border-b border-gray-100 flex items-center justify-between">
         <h2 className="font-semibold text-gray-900">Group info</h2>
         <button onClick={onClose} className="text-gray-400 hover:text-gray-600">

@@ -7,7 +7,15 @@ const userModel = require('../models/user.model');
 // here on the backend, never left to the frontend to decide.
 async function requireAuth(req, res, next) {
   try {
-    const token = req.cookies?.[env.sessionCookieName];
+    // Vercel and Railway are different sites, so Safari may block their
+    // cross-site cookies entirely.  Accept the same short-lived session JWT
+    // in Authorization as a first-class transport for those browsers, while
+    // preserving the httpOnly-cookie path for existing clients.
+    const authorization = req.get('authorization') || '';
+    const bearerToken = authorization.startsWith('Bearer ')
+      ? authorization.slice(7).trim()
+      : null;
+    const token = bearerToken || req.cookies?.[env.sessionCookieName];
     if (!token) {
       return res.status(401).json({ error: 'Not authenticated.' });
     }

@@ -42,7 +42,7 @@ export default function NewConversationModal({ onClose, onSelectUser }) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name or email..."
+            placeholder="Search people by name..."
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light focus:border-brand"
           />
 
@@ -67,7 +67,6 @@ export default function NewConversationModal({ onClose, onSelectUser }) {
                   <Avatar name={u.full_name} avatarUrl={u.avatar_url} online={u.is_online} />
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-800 truncate">{u.full_name}</p>
-                    <p className="text-xs text-gray-500 truncate">{u.email}</p>
                   </div>
                 </button>
               ))}

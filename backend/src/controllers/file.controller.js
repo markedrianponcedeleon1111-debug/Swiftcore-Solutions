@@ -1,18 +1,15 @@
 const path = require('path');
-const fs = require('fs');
+const crypto = require('crypto');
 
 const conversationModel = require('../models/conversation.model');
 const messageModel = require('../models/message.model');
 const fileModel = require('../models/file.model');
-const { UPLOAD_DIR, maxBytesForCategory } = require('../config/uploads');
+const { maxBytesForCategory } = require('../config/uploads');
+const { supabase, storageBucket } = require('../config/supabase');
 const { emitToConversation } = require('../realtime/socket');
 const { logActivity } = require('../utils/activityLogger');
 
 async function uploadFile(req, res, next) {
-  const cleanup = () => {
-    if (req.file) fs.unlink(req.file.path, () => {});
-  };
-
   try {
     const { conversationId } = req.params;
 
@@ -22,7 +19,6 @@ async function uploadFile(req, res, next) {
 
     const allowed = await conversationModel.isParticipant(conversationId, req.user.id);
     if (!allowed) {
-      cleanup();
       return res.status(403).json({ error: 'Not a participant of this conversation.' });
     }
 
@@ -32,11 +28,22 @@ async function uploadFile(req, res, next) {
     const category = req.uploadCategory;
     const maxBytes = maxBytesForCategory(category);
     if (req.file.size > maxBytes) {
-      cleanup();
       return res.status(413).json({
         error: `This ${category} exceeds the ${Math.round(maxBytes / (1024 * 1024))}MB limit.`,
       });
     }
+
+    // Object keys are server-generated and scoped to the conversation. The
+    // original filename is only metadata; it is never trusted as a path.
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    const storagePath = `conversations/${conversationId}/${crypto.randomUUID()}${ext}`;
+    const { error: uploadError } = await supabase.storage
+      .from(storageBucket)
+      .upload(storagePath, req.file.buffer, {
+        contentType: req.file.mimetype,
+        upsert: false,
+      });
+    if (uploadError) throw uploadError;
 
     // messages.content stores the original filename purely so
     // conversation-list previews ("📎 vacation.jpg") work without an
@@ -55,7 +62,7 @@ async function uploadFile(req, res, next) {
       fileType: req.file.mimetype,
       fileCategory: category,
       fileSize: req.file.size,
-      storageUrl: req.file.filename, // the random on-disk filename, not the original
+      storageUrl: storagePath,
     });
 
     await conversationModel.touchConversation(conversationId);
@@ -84,7 +91,6 @@ async function uploadFile(req, res, next) {
 
     return res.status(201).json({ message: payload });
   } catch (err) {
-    cleanup();
     next(err);
   }
 }
@@ -103,14 +109,19 @@ async function downloadFile(req, res, next) {
       (await conversationModel.isParticipant(file.conversation_id, req.user.id));
     if (!allowed) return res.status(403).json({ error: 'You do not have access to this file.' });
 
-    const filePath = path.join(UPLOAD_DIR, file.storage_url);
-    if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ error: 'This file is no longer available.' });
+    // The bucket stays private. Only this authenticated route can issue a
+    // short-lived link, and only after checking conversation membership.
+    const { data, error } = await supabase.storage
+      .from(storageBucket)
+      .createSignedUrl(file.storage_url, 60);
+    if (error || !data?.signedUrl) {
+      if (error?.statusCode === '404') {
+        return res.status(404).json({ error: 'This file is no longer available.' });
+      }
+      throw error || new Error('Could not create a file download link.');
     }
 
-    res.setHeader('Content-Type', file.file_type);
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.file_name)}"`);
-    fs.createReadStream(filePath).pipe(res);
+    return res.redirect(302, data.signedUrl);
   } catch (err) {
     next(err);
   }
