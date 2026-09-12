@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Layout from '@/components/Layout';
 import Button from '@/components/Button';
@@ -21,22 +20,6 @@ const FEATURES = [
 
 export default function Home() {
   const { user } = useAuth();
-  const [apiStatus, setApiStatus] = useState('checking...');
-  const [dbStatus, setDbStatus] = useState('checking...');
-
-  useEffect(() => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-    fetch(`${apiUrl}/health`)
-      .then((res) => res.json())
-      .then((data) => {
-        setApiStatus(data.status === 'ok' ? 'connected' : 'unreachable');
-        setDbStatus(data.database || 'unknown');
-      })
-      .catch(() => {
-        setApiStatus('unreachable');
-        setDbStatus('unreachable');
-      });
-  }, []);
 
   return (
     <Layout>
@@ -75,17 +58,6 @@ export default function Home() {
             <p className="text-sm text-gray-500">{f.description}</p>
           </div>
         ))}
-      </section>
-
-      {/* Dev-only system status panel */}
-      <section className="pb-10">
-        <details className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 text-xs text-gray-500 max-w-sm mx-auto">
-          <summary className="cursor-pointer font-medium text-gray-600">System status (dev)</summary>
-          <div className="mt-2 space-y-1">
-            <div>Backend API: <span className="font-medium">{apiStatus}</span></div>
-            <div>Database: <span className="font-medium">{dbStatus}</span></div>
-          </div>
-        </details>
       </section>
     </Layout>
   );
